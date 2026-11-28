@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the top of the in-app page gradient so the launch window does
+         not flash a different colour, including in dark mode. -->
+    <color name="launch_background">#EDF4FF</color>
+</resources>

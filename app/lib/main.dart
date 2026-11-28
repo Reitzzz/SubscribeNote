@@ -10,11 +10,13 @@ import 'editor.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadAssets();
+  // Android 15+ enforces edge-to-edge for target SDK 35+; request the same on
+  // older releases so system bars and their insets behave consistently.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
-      systemNavigationBarColor: Color(0xfffff3f1),
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
@@ -66,6 +68,10 @@ class DingApp extends StatelessWidget {
     title: '订小阅',
     debugShowCheckedModeBanner: false,
     routerConfig: router,
+    // The layout follows the prototype's fixed spacing; cap the system font
+    // scale so large accessibility settings cannot overflow those rows.
+    builder: (context, child) =>
+        MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
     locale: const Locale('zh', 'CN'),
     supportedLocales: const [Locale('zh', 'CN')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

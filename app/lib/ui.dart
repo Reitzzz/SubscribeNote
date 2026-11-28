@@ -68,16 +68,20 @@ Widget logo(String icon, String name, {double size = 40}) {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Center(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            txt('A', size: size > 44 ? 29 : 21, weight: FontWeight.w800),
-            SvgPicture.string(
-              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 12"><path d="M1 4L7 7L6 4L13 7" fill="none" stroke="#17172a" stroke-width="1.3"/></svg>',
-              width: size * .3,
-              height: size * .3,
-            ),
-          ],
+        // Scale down instead of overflowing when the system font is enlarged.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              txt('A', size: size > 44 ? 29 : 21, weight: FontWeight.w800),
+              SvgPicture.string(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 12"><path d="M1 4L7 7L6 4L13 7" fill="none" stroke="#17172a" stroke-width="1.3"/></svg>',
+                width: size * .3,
+                height: size * .3,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -332,9 +336,13 @@ class AppPage extends StatelessWidget {
   final bool scroll;
   final double topPadding;
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: pageGradient),
-    child: Scaffold(
+  Widget build(BuildContext context) {
+    // Pages without a bottom bar reach the window edge, so reserve the system
+    // navigation inset; pages with a bar already sit above it.
+    final bottomInset = bottom == null && tab == null
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
+    final page = Scaffold(
       backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
@@ -388,7 +396,12 @@ class AppPage extends StatelessWidget {
             Expanded(
               child: scroll
                   ? SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(12, topPadding, 12, 28),
+                      padding: EdgeInsets.fromLTRB(
+                        12,
+                        topPadding,
+                        12,
+                        28 + bottomInset,
+                      ),
                       child: child,
                     )
                   : child,
@@ -450,8 +463,22 @@ class AppPage extends StatelessWidget {
             ),
       floatingActionButton: fab,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-    ),
-  );
+    );
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: pageGradient),
+      // Bottom tabs are sibling root routes. Without this guard, Android back
+      // on 统计/平替 closes the app instead of returning to the home tab.
+      child: tab == null || tab == 0
+          ? page
+          : PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) context.go('/');
+              },
+              child: page,
+            ),
+    );
+  }
 }
 
 Future<void> notice(BuildContext context, String title, String message) =>

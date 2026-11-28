@@ -97,7 +97,12 @@ class _HomeState extends ConsumerState<HomePage> {
       sumCny(entries.where((c) => !c.date.isAfter(now))),
     ][mode];
     var subscriptions = data.subscriptions
-        .where((s) => data.settings['expired'] != false || s.active(now))
+        .where(
+          (s) =>
+              data.settings['expired'] != false ||
+              s.active(now) ||
+              s.start.isAfter(now),
+        )
         .toList();
     final sort = data.settings['sort'] ?? '新添加排在上方';
     if (sort == '新添加排在下方') subscriptions = subscriptions.reversed.toList();
@@ -399,6 +404,8 @@ Widget subscriptionCard(
                     txt(
                       s.stopDate(now) != null
                           ? '已安排停止'
+                          : s.start.isAfter(now)
+                          ? '未开始'
                           : !s.active(now)
                           ? '已过期'
                           : days == null
@@ -715,7 +722,11 @@ class DetailPage extends ConsumerWidget {
             children: [
               Expanded(
                 child: metric(
-                  '${s.manual ? '到期日' : '下次扣费日'}${next == null ? '' : ' · ${next.difference(now).inDays}天后'}',
+                  '${s.manual ? '到期日' : '下次扣费日'}${next == null
+                      ? ''
+                      : next.difference(now).inDays < 0
+                      ? ' · 已过期'
+                      : ' · ${next.difference(now).inDays}天后'}',
                   next == null ? '已停止' : dateText(next),
                 ),
               ),

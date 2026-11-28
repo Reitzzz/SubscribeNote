@@ -16,8 +16,12 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
     pluginManager.withPlugin("com.android.library") {
         extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {
-            // Use the app's SDK level instead of downloading SDK 35 for JNI plugins.
-            finalizeDsl { library -> library.compileSdk = 36 }
+            // JNI plugins ask for an older SDK platform; compile them against at
+            // least 36 so no extra platform is downloaded, while never lowering
+            // a plugin that requires a newer one.
+            finalizeDsl { library ->
+                library.compileSdk = maxOf(library.compileSdk ?: 36, 36)
+            }
         }
     }
 }

@@ -552,11 +552,11 @@ Future<void> showChange(
             fieldRow(
               '生效周期',
               smallButton('${date.year}年${date.month}月⌄', () async {
-                final due = schedule(
-                  s,
-                  addMonths(now, 120),
-                  data.rates,
-                ).where((c) => c.date.isAfter(now)).map((c) => c.date).toList();
+                final due = data
+                    .unbooked(s, addMonths(now, 120))
+                    .where((c) => c.date.isAfter(now))
+                    .map((c) => c.date)
+                    .toList();
                 final value = await pick(
                   ctx,
                   '生效周期',
@@ -678,10 +678,10 @@ Future<void> showChange(
                               throw const FormatException('付款日期不能晚于今天');
                             }
                             if (!renew && mode == 0) {
-                              final due =
-                                  schedule(s, addMonths(now, 120), data.rates)
-                                      .where((c) => c.date.isAfter(now))
-                                      .map((c) => c.date);
+                              final due = data
+                                  .unbooked(s, addMonths(now, 120))
+                                  .where((c) => c.date.isAfter(now))
+                                  .map((c) => c.date);
                               if (!due.contains(date)) {
                                 throw const FormatException('生效日需要选择未来的实际扣费日');
                               }

@@ -319,7 +319,44 @@ List<Charge> schedule(
   Subscription s,
   DateTime through,
   Map<String, int> rates,
-) {
+) => _schedule(s, through, rates, preserveBillingDay: true);
+
+// Date-keyed ledgers exist with both the old clamped day and the corrected day.
+// Keep their payloads intact while recognizing the same logical billing cycle.
+Set<String> bookedChargeIds(Subscription s, Iterable<Charge> charges) {
+  final booked = charges.where((c) => c.subscriptionId == s.id).toList();
+  final ids = booked.map((c) => c.id).toSet();
+  if (s.manual || booked.isEmpty) return ids;
+  final datedIds = booked
+      .where((c) => c.id == '${s.id}:${dateText(c.date)}')
+      .map((c) => c.id)
+      .toSet();
+  if (datedIds.isEmpty) return ids;
+  final through = booked
+      .map((c) => c.date)
+      .reduce((a, b) => a.isAfter(b) ? a : b);
+  for (final preserveDay in [false, true]) {
+    for (final c in _schedule(
+      s,
+      through,
+      const {},
+      preserveBillingDay: preserveDay,
+    )) {
+      if (c.id.startsWith('${s.id}:cycle:') &&
+          datedIds.contains('${s.id}:${dateText(c.date)}')) {
+        ids.add(c.id);
+      }
+    }
+  }
+  return ids;
+}
+
+List<Charge> _schedule(
+  Subscription s,
+  DateTime through,
+  Map<String, int> rates, {
+  required bool preserveBillingDay,
+}) {
   final result = <Charge>[];
   void add(DateTime date, int amount, String currency, String key) {
     if (date.isAfter(through)) return;
@@ -344,6 +381,8 @@ List<Charge> schedule(
     return result;
   }
   var anchor = s.start;
+  var cycleAnchor = 'start';
+  var anchorDay = s.start.day;
   var months = s.months;
   var amount = s.amount;
   var currency = s.currency;
@@ -352,6 +391,16 @@ List<Charge> schedule(
   var stopped = false;
   final actions = s.billingEvents;
   var actionIndex = 0;
+  // Cycles count from `anchor` but always land on `anchorDay`, the intended
+  // day of month, so a clamped date (e.g. Feb 28) never shrinks the day for
+  // every later month.
+  DateTime occurrence(DateTime base, int offset) {
+    if (!preserveBillingDay) return addMonths(base, offset);
+    final target = DateTime.utc(base.year, base.month + offset);
+    final lastDay = DateTime.utc(target.year, target.month + 1, 0).day;
+    return DateTime.utc(target.year, target.month, min(anchorDay, lastDay));
+  }
+
   while (!due.isAfter(through)) {
     while (actionIndex < actions.length &&
         !actions[actionIndex].date.isAfter(due)) {
@@ -362,6 +411,8 @@ List<Charge> schedule(
       if (e.type == 'resume') {
         stopped = false;
         anchor = e.date;
+        cycleAnchor = e.id;
+        anchorDay = e.date.day;
         index = 0;
         due = anchor;
       }
@@ -370,10 +421,14 @@ List<Charge> schedule(
         currency = e.currency;
         if (e.type == 'upgrade') add(e.date, e.difference, e.currency, e.id);
         if (e.type == 'change' || e.reset) {
+          // A plain `change` keeps the original billing day; only `reset`
+          // (or a reset upgrade) re-anchors the day to the effective date.
+          if (e.reset) anchorDay = e.date.day;
           anchor = e.date;
+          cycleAnchor = e.id;
           index = e.type == 'upgrade' ? 1 : 0;
           months = e.months;
-          due = addMonths(anchor, index * months);
+          due = occurrence(anchor, index * months);
         }
       }
     }
@@ -384,16 +439,22 @@ List<Charge> schedule(
           s.terms(due).type == 'start' &&
           s.trialEnd != null &&
           due.isBefore(s.trialEnd!);
-      add(due, discounted ? s.trialAmount : amount, currency, dateText(due));
+      add(
+        due,
+        discounted ? s.trialAmount : amount,
+        currency,
+        'cycle:$cycleAnchor:$index',
+      );
     }
-    // Preserve the original day anchor: Jan 31 → Feb 28 → Mar 31.
     index++;
-    due = addMonths(anchor, index * months);
+    due = occurrence(anchor, index * months);
     if (s.trialDays &&
         anchor == s.start &&
         s.trialEnd != null &&
         s.trialEnd!.isBefore(due)) {
       anchor = s.trialEnd!;
+      cycleAnchor = 'trial-end';
+      anchorDay = s.trialEnd!.day;
       index = 0;
       due = anchor;
     }

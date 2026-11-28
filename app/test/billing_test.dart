@@ -137,6 +137,37 @@ void main() {
     expect(manual.monthly(rates, DateTime.utc(2026, 2, 15)), 500);
     expect(schedule(manual, DateTime.utc(2026, 12, 31), rates).length, 2);
   });
+  test('a scheduled change keeps the original billing day', () {
+    final s = Subscription(
+      name: 'Anchor',
+      category: '其他',
+      start: DateTime.utc(2027, 1, 31),
+      amount: 1000,
+      events: [
+        PlanEvent(
+          type: 'change',
+          date: DateTime.utc(2027, 2, 28),
+          amount: 2000,
+          months: 1,
+        ),
+      ],
+    );
+    expect(
+      schedule(
+        s,
+        DateTime.utc(2027, 5, 31),
+        rates,
+      ).map((c) => dateText(c.date)),
+      ['2027.01.31', '2027.02.28', '2027.03.31', '2027.04.30', '2027.05.31'],
+    );
+    expect(schedule(s, DateTime.utc(2027, 5, 31), rates).map((c) => c.amount), [
+      1000,
+      2000,
+      2000,
+      2000,
+      2000,
+    ]);
+  });
   test(
     'SQLite reopen preserves records, settings and booked FX; samples seed once',
     () async {

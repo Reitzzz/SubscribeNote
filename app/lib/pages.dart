@@ -20,11 +20,9 @@ int? sumCny(Iterable<Charge> rows) {
 
 DateTime? nextDate(Subscription s, AppData data, DateTime now) {
   if (s.manual) return s.expiry.subtract(const Duration(days: 1));
-  final rows = schedule(
-    s,
-    addMonths(now, 120),
-    data.rates,
-  ).where((c) => c.date.isAfter(now));
+  final rows = data
+      .unbooked(s, addMonths(now, 120))
+      .where((c) => c.date.isAfter(now));
   return rows.isEmpty ? null : rows.first.date;
 }
 

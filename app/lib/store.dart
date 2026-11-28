@@ -47,6 +47,11 @@ class AppData {
       ? null
       : roundedRatio(cny, 1000000, rates[displayCurrency]!);
   String format(int? cny) => money(display(cny), displayCurrency);
+  Iterable<Charge> unbooked(Subscription s, DateTime through) {
+    final booked = bookedChargeIds(s, charges);
+    return schedule(s, through, rates).where((c) => !booked.contains(c.id));
+  }
+
   List<Charge> entries(DateTime through, DateTime now) {
     final ids = subscriptions.map((s) => s.id).toSet();
     return [
@@ -54,7 +59,7 @@ class AppData {
         (c) => ids.contains(c.subscriptionId) && !c.date.isAfter(through),
       ),
       for (final s in subscriptions)
-        ...schedule(s, through, rates).where((c) => c.date.isAfter(now)),
+        ...unbooked(s, through).where((c) => c.date.isAfter(now)),
     ];
   }
 
@@ -146,7 +151,7 @@ class Store extends AsyncNotifier<AppData> {
 
   Future<void> bookDue(AppData data) async {
     for (final s in data.subscriptions) {
-      for (final c in schedule(s, today, data.rates)) {
+      for (final c in data.unbooked(s, today)) {
         await db.customStatement(
           'INSERT OR IGNORE INTO charges(id,subscription_id,payload) VALUES (?,?,?)',
           [c.id, s.id, encode(c.toJson())],

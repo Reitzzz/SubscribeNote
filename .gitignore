@@ -9,6 +9,15 @@
 *.appx
 *.appxbundle
 
+# ===== 构建缓存：打包或测试时重新生成，不入库也不进项目视图 =====
+# 与 app/.gitignore 的同名规则一致；在根 .gitignore 再列一次，便于 .zcodeignore 同步后覆盖到工具的项目视图
+app/build/
+app/.dart_tool/
+app/android/.gradle/
+app/android/.kotlin/
+app/android/build/
+app/.flutter-plugins-dependencies
+
 # ===== 本机素材：不参与构建，保留在本机 =====
 # 录屏源视频与截帧（截帧可用 scripts/extract-frames.ps1 重新生成）
 video/*.mp4
